@@ -1,0 +1,24 @@
+/* Animações sutis e ajustes complementares ao DaisyUI */
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.game-card-enter {
+    animation: fadeSlideUp 0.45s ease-out forwards;
+}
+
+.vibe-option:has(input:checked) {
+    border-color: var(--color-primary);
+    background-color: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100));
+}
+
+.genre-option:has(input:checked) {
+    border-color: var(--color-primary);
+}

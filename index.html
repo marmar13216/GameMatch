@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GameMatch AI — Recomendador de Jogos</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="min-h-screen flex flex-col bg-base-100 text-base-content">
+
+    <!-- Navbar DaisyUI -->
+    <div class="navbar bg-base-200 shadow-md px-4 lg:px-8 sticky top-0 z-30">
+        <div class="flex-1 gap-2">
+            <span class="text-2xl">🎮</span>
+            <a href="#" class="text-xl font-bold tracking-tight">
+                GameMatch <span class="text-primary">AI</span>
+            </a>
+            <div class="badge badge-secondary badge-sm hidden sm:inline-flex">Groq + APIs</div>
+        </div>
+        <div class="flex-none flex items-center gap-2">
+            <button id="openHistoryModalBtn" type="button" class="btn btn-sm btn-outline btn-accent gap-1.5">
+                <span>🕒</span>
+                <span class="hidden md:inline">Histórico</span>
+                <span id="historyCountBadge" class="badge badge-accent badge-xs">0</span>
+            </button>
+            <button id="openListsModalBtn" type="button" class="btn btn-sm btn-outline btn-secondary gap-1.5">
+                <span>📚</span>
+                <span class="hidden sm:inline">Minhas Listas</span>
+                <span id="listsCountBadge" class="badge badge-secondary badge-xs">0</span>
+            </button>
+            <button id="openApiModalBtn" type="button" class="btn btn-sm btn-outline btn-primary gap-1">
+                <span id="apiStatusDot" class="status status-warning"></span>
+                API Key
+            </button>
+            <select id="themeSelect" aria-label="Selecionar tema" class="select select-sm select-bordered w-32">
+                <option value="dark" selected>Dark</option>
+                <option value="night">Night</option>
+                <option value="synthwave">Synthwave</option>
+                <option value="cyberpunk">Cyberpunk</option>
+                <option value="dracula">Dracula</option>
+                <option value="retro">Retro</option>
+                <option value="emerald">Emerald</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Modal de Listas (Já joguei, Gostei, Não gostei) -->
+    <dialog id="listsModal" class="modal">
+        <div class="modal-box max-w-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <span>📚</span> Minhas Listas de Jogos
+                </h3>
+                <form method="dialog">
+                    <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+                </form>
+            </div>
+
+            <p class="text-xs opacity-75">
+                Jogos em <strong>Não gostei</strong> nunca serão recomendados. Jogos marcados em <strong>Já joguei + Gostei</strong> podem ser recomendados novamente e ajudam a IA a entender seu gosto!
+            </p>
+
+            <!-- Adicionar jogo manualmente -->
+            <form id="addListGameForm" class="bg-base-200 p-3 rounded-box space-y-3">
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="manualGameInput" type="text" required placeholder="Nome do jogo (ex: Hades, Elden Ring...)" class="input input-sm input-bordered flex-1" />
+                    <button type="submit" class="btn btn-sm btn-primary">Adicionar</button>
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs">
+                    <label class="label cursor-pointer gap-1.5 py-0">
+                        <input id="manualCheckPlayed" type="checkbox" class="checkbox checkbox-xs checkbox-info" checked />
+                        <span>🎮 Já joguei</span>
+                    </label>
+                    <label class="label cursor-pointer gap-1.5 py-0">
+                        <input id="manualCheckLiked" type="checkbox" class="checkbox checkbox-xs checkbox-success" />
+                        <span>👍 Gostei</span>
+                    </label>
+                    <label class="label cursor-pointer gap-1.5 py-0">
+                        <input id="manualCheckDisliked" type="checkbox" class="checkbox checkbox-xs checkbox-error" />
+                        <span>👎 Não gostei</span>
+                    </label>
+                    <label class="label cursor-pointer gap-1.5 py-0">
+                        <input id="manualCheckWishlist" type="checkbox" class="checkbox checkbox-xs checkbox-warning" />
+                        <span>🔖 Quero jogar</span>
+                    </label>
+                </div>
+            </form>
+
+            <!-- Tabs DaisyUI -->
+            <div role="tablist" class="tabs tabs-box flex-wrap">
+                <button type="button" role="tab" data-list-tab="jaJoguei" class="tab tab-active flex-1 gap-1">
+                    🎮 Já joguei <span id="countJaJoguei" class="badge badge-xs">0</span>
+                </button>
+                <button type="button" role="tab" data-list-tab="gostei" class="tab flex-1 gap-1">
+                    👍 Gostei <span id="countGostei" class="badge badge-xs badge-success">0</span>
+                </button>
+                <button type="button" role="tab" data-list-tab="naoGostei" class="tab flex-1 gap-1">
+                    👎 Não gostei <span id="countNaoGostei" class="badge badge-xs badge-error">0</span>
+                </button>
+                <button type="button" role="tab" data-list-tab="queroJogar" class="tab flex-1 gap-1">
+                    🔖 Quero jogar <span id="countQueroJogar" class="badge badge-xs badge-warning">0</span>
+                </button>
+            </div>
+
+            <!-- Conteúdo da lista ativa -->
+            <div id="listsContent" class="max-h-64 overflow-y-auto space-y-2 pr-1">
+                <!-- Preenchido via java.js -->
+            </div>
+
+            <div class="modal-action mt-2">
+                <form method="dialog">
+                    <button class="btn btn-sm">Fechar</button>
+                </form>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>fechar</button>
+        </form>
+    </dialog>
+
+    <!-- Modal de Histórico de Recomendações -->
+    <dialog id="historyModal" class="modal">
+        <div class="modal-box max-w-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <span>🕒</span> Histórico de Recomendações
+                </h3>
+                <form method="dialog">
+                    <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+                </form>
+            </div>
+            <p class="text-xs opacity-75">Suas últimas 5 buscas ficam salvas localmente para você revisitar a qualquer momento.</p>
+            <div id="historyContent" class="max-h-80 overflow-y-auto space-y-3 pr-1">
+                <!-- Preenchido via java.js -->
+            </div>
+            <div class="modal-action mt-2">
+                <button id="clearHistoryBtn" type="button" class="btn btn-ghost btn-sm text-error">Limpar histórico</button>
+                <form method="dialog">
+                    <button class="btn btn-sm">Fechar</button>
+                </form>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>fechar</button>
+        </form>
+    </dialog>
+
+    <!-- Modal de Detalhes Completos da Obra -->
+    <dialog id="gameDetailsModal" class="modal">
+        <div class="modal-box max-w-2xl space-y-4">
+            <div class="flex items-start justify-between gap-2">
+                <h3 id="detailModalTitle" class="text-xl font-bold">Detalhes do Jogo</h3>
+                <form method="dialog">
+                    <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+                </form>
+            </div>
+            <div id="detailModalBody" class="space-y-4">
+                <!-- Preenchido via java.js -->
+            </div>
+            <div class="modal-action">
+                <form method="dialog">
+                    <button class="btn btn-sm">Fechar</button>
+                </form>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>fechar</button>
+        </form>
+    </dialog>
+
+    <!-- Modal para configurar Chaves de API no navegador -->
+    <dialog id="apiKeyModal" class="modal">
+        <div class="modal-box">
+            <h3 class="text-lg font-bold flex items-center gap-2">
+                <span>🔑</span> Configurar APIs no Navegador
+            </h3>
+            <p class="py-3 text-sm opacity-80">
+                Suas chaves ficam salvas apenas no seu navegador (<code>localStorage</code>) e as requisições são feitas diretamente pelo JavaScript.
+                Crie sua chave gratuita da Groq em <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="link link-primary">console.groq.com/keys</a>.
+            </p>
+            <fieldset class="fieldset">
+                <legend class="fieldset-legend">Groq API Key (obrigatória) *</legend>
+                <input id="groqKeyInput" type="password" placeholder="gsk_..." class="input input-bordered w-full" />
+            </fieldset>
+            <fieldset class="fieldset mt-2">
+                <legend class="fieldset-legend">RAWG API Key (opcional)</legend>
+                <input id="rawgKeyInput" type="password" placeholder="Chave gratuita de rawg.io/apidocs" class="input input-bordered w-full" />
+                <p class="label text-xs opacity-70">Se ficar vazio, buscamos capa e resumo pela Wikipedia (sem precisar de chave).</p>
+            </fieldset>
+            <div class="modal-action">
+                <button id="clearApiKeyBtn" type="button" class="btn btn-ghost btn-sm text-error">Limpar</button>
+                <form method="dialog">
+                    <button class="btn btn-ghost btn-sm">Cancelar</button>
+                </form>
+                <button id="saveApiKeyBtn" type="button" class="btn btn-primary btn-sm">Salvar Chaves</button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>fechar</button>
+        </form>
+    </dialog>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-10">
+
+        <!-- Hero Compacto -->
+        <section class="hero bg-base-200 rounded-box p-6 md:p-10 shadow-lg">
+            <div class="hero-content text-center">
+                <div class="max-w-2xl space-y-4">
+                    <div class="badge badge-outline badge-primary">Curadoria Inteligente</div>
+                    <h1 class="text-3xl md:text-5xl font-extrabold leading-tight">
+                        Descubra seus próximos <span class="text-primary">3 jogos ideais</span>
+                    </h1>
+                    <p class="text-base opacity-80">
+                        Responda perguntas rápidas que revelam seu estilo, momento atual e referências favoritas.
+                        Nossa IA na <strong>Groq</strong> escolhe 3 títulos sob medida e busca detalhes reais de cada obra.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Alerta de Erro -->
+        <div id="errorAlert" role="alert" class="alert alert-error hidden shadow-md">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span id="errorMessage">Ocorreu um erro.</span>
+        </div>
+
+        <!-- Formulário de Contexto do Usuário -->
+        <section id="formSection" class="card bg-base-200 shadow-xl">
+            <div class="card-body p-6 md:p-8 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-300 pb-4">
+                    <div>
+                        <h2 class="card-title text-2xl">Conte sobre você</h2>
+                        <p class="text-sm opacity-75">Leva menos de 1 minuto e ajuda a acertar na recomendação.</p>
+                    </div>
+                    <div class="badge badge-ghost">6 campos simples</div>
+                </div>
+
+                <form id="profileForm" class="space-y-6">
+                    <!-- Linha 1: Nome e Idade -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <fieldset class="fieldset md:col-span-2">
+                            <legend class="fieldset-legend">Como você se chama? *</legend>
+                            <input id="nome" name="nome" type="text" required placeholder="Ex: Arthur" class="input input-bordered w-full" />
+                        </fieldset>
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Sua idade *</legend>
+                            <input id="idade" name="idade" type="number" min="6" max="100" required placeholder="Ex: 18" class="input input-bordered w-full" />
+                            <p class="label text-xs opacity-70">Respeitamos a classificação indicativa</p>
+                        </fieldset>
+                    </div>
+
+                    <!-- Linha 2: Momento / Vibe -->
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend flex items-center gap-2">
+                            <span>Qual é a sua vibe hoje? (marque quantas quiser)</span>
+                            <span id="selectedVibesCount" class="badge badge-primary badge-xs hidden">0 selecionadas</span>
+                        </legend>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-1">
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="Relaxar sem estresse" class="checkbox checkbox-xs checkbox-primary" checked />
+                                <span class="font-medium">☕ Relaxar sem estresse</span>
+                            </label>
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="História emocionante e imersiva" class="checkbox checkbox-xs checkbox-primary" />
+                                <span class="font-medium">📖 História imersiva</span>
+                            </label>
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="Desafio intenso e adrenalina" class="checkbox checkbox-xs checkbox-primary" />
+                                <span class="font-medium">🔥 Desafio intenso</span>
+                            </label>
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="Jogar com amigos ou cooperativo" class="checkbox checkbox-xs checkbox-primary" />
+                                <span class="font-medium">🤝 Jogar com amigos</span>
+                            </label>
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="Estratégia, gestão e raciocínio" class="checkbox checkbox-xs checkbox-primary" />
+                                <span class="font-medium">🧠 Estratégia & Raciocínio</span>
+                            </label>
+                            <label class="vibe-option btn btn-outline justify-start gap-3 h-auto py-3">
+                                <input type="checkbox" name="vibe" value="Explorar mundos e descobrir segredos" class="checkbox checkbox-xs checkbox-primary" />
+                                <span class="font-medium">🗺️ Exploração & Descoberta</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <!-- Linha 3: Gêneros preferidos -->
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend flex items-center gap-2">
+                            <span>Gêneros que você curte (marque quantos quiser)</span>
+                            <span id="selectedGenresCount" class="badge badge-primary badge-xs hidden">0 selecionados</span>
+                        </legend>
+                        <div class="flex flex-wrap gap-2 mt-1">
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="RPG" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>⚔️ RPG</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Ação e Aventura" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🏹 Ação & Aventura</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Tiro / FPS" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🎯 Tiro / FPS</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Indie / Plataforma" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>💎 Indie / Plataforma</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Estratégia / Simulação" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>♟️ Estratégia / Simulação</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Terror / Suspense" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>👻 Terror / Suspense</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Corrida / Esportes" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🏎️ Corrida / Esportes</span>
+                            </label>
+                            <label class="genre-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="generos" value="Puzzle / Quebra-cabeça" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🧩 Puzzle</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <!-- Linha 3.5: Onde você joga? (Plataformas) -->
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend flex items-center gap-2">
+                            <span>Onde você joga? (marque suas plataformas)</span>
+                            <span id="selectedPlatformsCount" class="badge badge-primary badge-xs hidden">0 selecionadas</span>
+                        </legend>
+                        <div class="flex flex-wrap gap-2 mt-1">
+                            <label class="platform-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="plataformas" value="PC" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>💻 PC</span>
+                            </label>
+                            <label class="platform-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="plataformas" value="PlayStation" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🎮 PlayStation</span>
+                            </label>
+                            <label class="platform-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="plataformas" value="Xbox" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🟩 Xbox</span>
+                            </label>
+                            <label class="platform-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="plataformas" value="Nintendo Switch" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>🕹️ Nintendo Switch</span>
+                            </label>
+                            <label class="platform-option btn btn-sm btn-outline gap-2">
+                                <input type="checkbox" name="plataformas" value="Mobile (Android/iOS)" class="checkbox checkbox-xs checkbox-primary" />
+                                <span>📱 Mobile</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <!-- Linha 4: Tempo e Trilogia -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Quanto tempo você costuma ter por sessão?</legend>
+                            <select id="tempo" name="tempo" class="select select-bordered w-full">
+                                <option value="15 a 30 minutos (partidas rápidas)">⏱️ 15 a 30 min — Partidas rápidas</option>
+                                <option value="1 a 2 horas (ritmo equilibrado)" selected>⌛ 1 a 2 horas — Ritmo equilibrado</option>
+                                <option value="Maratona (várias horas sem pressa)">🌙 Maratona — Quero mergulhar fundo</option>
+                            </select>
+                        </fieldset>
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Trilogia ou franquia que você admira</legend>
+                            <select id="trilogia" name="trilogia" class="select select-bordered w-full">
+                                <option value="Nenhuma específica, quero algo novo">✨ Nenhuma específica / Quero novidade</option>
+                                <option value="The Witcher">🐺 The Witcher</option>
+                                <option value="Dark Souls / Elden Ring">🔥 Dark Souls / FromSoftware</option>
+                                <option value="Mass Effect">🚀 Mass Effect</option>
+                                <option value="God of War">🪓 God of War</option>
+                                <option value="The Legend of Zelda">🛡️ The Legend of Zelda</option>
+                                <option value="Grand Theft Auto (GTA)">🌆 Grand Theft Auto (GTA)</option>
+                                <option value="Batman: Arkham">🦇 Batman: Arkham</option>
+                                <option value="BioShock">🌊 BioShock</option>
+                                <option value="Red Dead Redemption">🤠 Red Dead</option>
+                                <option value="Hollow Knight / Ori (Metroidvania)">🦋 Hollow Knight / Ori</option>
+                                <option value="Portal / Half-Life">🌀 Portal / Half-Life</option>
+                            </select>
+                        </fieldset>
+                    </div>
+
+                    <!-- Linha 5: Breve texto sobre a pessoa -->
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend">Fale um pouco sobre você (opcional, mas faz toda diferença!)</legend>
+                        <textarea
+                            id="bio"
+                            name="bio"
+                            rows="3"
+                            class="textarea textarea-bordered w-full"
+                            placeholder="Ex: Chego cansado dos estudos/trabalho e quero algo envolvente, curto fantasia medieval, mas não tenho paciência para tutoriais longos..."
+                        ></textarea>
+                        <p class="label text-xs opacity-70">Dica: cite seu humor, séries/filmes favoritos ou o que você NÃO gosta em jogos.</p>
+                    </fieldset>
+
+                    <!-- Botão de Envio -->
+                    <div class="card-actions justify-end pt-2">
+                        <button id="submitBtn" type="submit" class="btn btn-primary btn-lg w-full sm:w-auto gap-2">
+                            <span>Recomendar 3 Jogos</span>
+                            <span>🚀</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Estado de Carregamento -->
+        <section id="loadingSection" class="card bg-base-200 shadow-xl hidden">
+            <div class="card-body items-center text-center py-12 space-y-6">
+                <span class="loading loading-ring loading-lg text-primary scale-150"></span>
+                <div class="space-y-1">
+                    <h3 id="loadingTitle" class="text-xl font-bold">Analisando seu perfil na Groq AI...</h3>
+                    <p id="loadingSubtitle" class="text-sm opacity-75">Cruzando sua idade, vibe, trilogias e descrição pessoal.</p>
+                </div>
+                <ul class="steps steps-horizontal w-full max-w-md text-xs">
+                    <li id="step1" class="step step-primary">Perfil & IA (Groq)</li>
+                    <li id="step2" class="step">Detalhes das Obras (API)</li>
+                    <li id="step3" class="step">Resultado</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- Resultados: 3 Jogos Recomendados -->
+        <section id="resultsSection" class="space-y-6 hidden">
+            <div class="card bg-base-200 border border-primary/30 shadow-lg">
+                <div class="card-body">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="badge badge-primary">Análise concluída</div>
+                            <h2 id="resultsHeading" class="text-2xl font-bold">Suas 3 recomendações</h2>
+                            <p id="profileSummaryText" class="text-sm opacity-85"></p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <button id="copyResultsBtn" type="button" class="btn btn-outline btn-primary btn-sm">
+                                📤 Copiar resumo
+                            </button>
+                            <button id="rerollAllBtn" type="button" class="btn btn-outline btn-secondary btn-sm">
+                                🎲 Outras 3 opções
+                            </button>
+                            <button id="retryBtn" type="button" class="btn btn-outline btn-sm">
+                                🔄 Ajustar respostas
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="gamesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Cards gerados via java.js -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast DaisyUI -->
+    <div id="toastContainer" class="toast toast-end toast-bottom z-50"></div>
+
+    <!-- Footer DaisyUI -->
+    <footer class="footer footer-horizontal footer-center bg-base-200 text-base-content p-6 mt-12">
+        <aside>
+            <p class="font-semibold">GameMatch AI — Projeto Aula 10</p>
+            <p class="text-xs opacity-70">Site 100% estático no navegador • Interface DaisyUI v5 • Recomendações via Groq API • Dados via Wikipedia / RAWG</p>
+        </aside>
+    </footer>
+
+    <script src="java.js"></script>
+</body>
+
+</html>
